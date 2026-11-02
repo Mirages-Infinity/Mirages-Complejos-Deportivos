@@ -169,20 +169,33 @@
 
     <div style="background:white;border-radius:16px;border:0.5px solid #1c1b1f;padding:16px;margin-bottom:12px;">
       <p style="font-size:0.68rem;font-weight:500;color:#9ca3af;text-transform:uppercase;letter-spacing:0.09em;margin-bottom:14px;">Precios</p>
-      {% if precio_cancha %}
-      <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid #1c1b1f;margin-bottom:10px;">
-        <span style="font-size:0.78rem;color:#6b7280;font-weight:400;">Precio base</span>
-        <span style="font-size:0.85rem;color:#374151;font-weight:500;">{{ precio_cancha|clp }}</span>
-      </div>
-      <div style="background:#d7f3e0;border-radius:10px;padding:12px 14px;border:0.5px solid #86efac;">
-        <p style="font-size:0.72rem;font-weight:500;color:#1a6e30;margin-bottom:4px;">Precio con descuento (50%)</p>
-        <p style="font-size:1.15rem;font-weight:500;color:#1a6e30;">{{ precio_descuento|clp }}</p>
-        <p style="font-size:0.68rem;color:#6b7280;font-weight:400;margin-top:2px;">Las organizaciones reciben automáticamente un 50% de descuento sobre el precio configurado.</p>
+      {% if es_org_user %}
+      <div style="background:#f9fafb;border-radius:10px;padding:12px 14px;border:0.5px solid #e5e7eb;">
+        <p style="font-size:0.78rem;color:#374151;font-weight:500;">El valor de esta reserva lo define la administración.</p>
+        <p style="font-size:0.72rem;color:#6b7280;font-weight:400;margin-top:4px;">Te lo informarán una vez revisada tu solicitud.</p>
       </div>
       {% else %}
-      <div style="background:#fee2e2;border-radius:10px;padding:12px 14px;border:0.5px solid #fca5a5;">
-        <p style="font-size:0.78rem;color:#991b1b;font-weight:500;">Esta cancha no tiene precio definido.</p>
-        <p style="font-size:0.72rem;color:#6b7280;font-weight:400;margin-top:4px;">Ve a <strong>Panel → Precios</strong> para configurarlo antes de crear una reserva de organización.</p>
+      <input type="hidden" name="modalidad_precio" id="input-modalidad-precio" value="{{ form_data.modalidad_precio|default:'precio' }}">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;">
+        <button type="button" id="btn-precio" onclick="setModalidadPrecio('precio')"
+          style="padding:10px 8px;border-radius:10px;border:0.5px solid #1c1b1f;background:#1c1b1f;color:white;font-weight:500;font-size:0.8rem;cursor:pointer;text-align:center;">
+          Asignar precio
+        </button>
+        <button type="button" id="btn-pagado" onclick="setModalidadPrecio('pagado')"
+          style="padding:10px 8px;border-radius:10px;border:0.5px solid #1c1b1f;background:white;color:#374151;font-weight:500;font-size:0.8rem;cursor:pointer;text-align:center;">
+          Ya pagado
+        </button>
+      </div>
+      <div id="panel-precio-manual">
+        <label style="font-size:0.75rem;font-weight:500;color:#374151;display:block;margin-bottom:6px;">Precio de la reserva (CLP)</label>
+        <input type="text" inputmode="numeric" name="precio_manual" id="input-precio-manual" placeholder="Ej: 15000"
+          value="{{ form_data.precio_manual|default:'' }}"
+          style="width:100%;padding:9px 12px;border:0.5px solid #1c1b1f;border-radius:8px;font-size:0.85rem;font-weight:500;color:#1c1b1f;outline:none;box-sizing:border-box;">
+        <p style="font-size:0.68rem;color:#6b7280;font-weight:400;margin-top:6px;">Se registrará en Tesorería como pendiente de ingreso.</p>
+      </div>
+      <div id="panel-pagado-info" style="display:none;background:#d7f3e0;border-radius:10px;padding:12px 14px;border:0.5px solid #86efac;">
+        <p style="font-size:0.78rem;font-weight:500;color:#1a6e30;">La reserva se registra como ya pagada.</p>
+        <p style="font-size:0.68rem;color:#6b7280;font-weight:400;margin-top:4px;">Al firmar el alcalde, Tesorería la verá como ingresada, sin pasos pendientes.</p>
       </div>
       {% endif %}
     </div>
@@ -211,6 +224,23 @@
 
 <script>
   // ── Vista previa PDF ──
+  function setModalidadPrecio(modo) {
+    const input = document.getElementById('input-modalidad-precio');
+    if (!input) return;
+    input.value = modo;
+    const esPrecio = modo === 'precio';
+    document.getElementById('panel-precio-manual').style.display = esPrecio ? 'block' : 'none';
+    document.getElementById('panel-pagado-info').style.display = esPrecio ? 'none' : 'block';
+    const campo = document.getElementById('input-precio-manual');
+    campo.required = esPrecio;
+    [['btn-precio', esPrecio], ['btn-pagado', !esPrecio]].forEach(([id, activo]) => {
+      const b = document.getElementById(id);
+      b.style.background = activo ? '#1c1b1f' : 'white';
+      b.style.color = activo ? 'white' : '#374151';
+    });
+  }
+  setModalidadPrecio(document.getElementById('input-modalidad-precio')?.value || 'precio');
+
   function abrirVistaPreviaOrg() {
     const get = name => document.querySelector(`[name="${name}"]`)?.value || '';
     const params = new URLSearchParams({

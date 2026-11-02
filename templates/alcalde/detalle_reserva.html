@@ -63,9 +63,10 @@
   </div>
 
   <!-- Precios -->
-  {% if reserva.precio_original %}
+  {% if reserva.precio_original or reserva.ya_pagado %}
   <div style="background:white;border-radius:16px;border:0.5px solid #1c1b1f;padding:14px 16px;margin-bottom:20px;">
     <p style="font-size:0.68rem;font-weight:500;color:#9ca3af;text-transform:uppercase;letter-spacing:0.09em;margin-bottom:8px;">Precios</p>
+    {% if reserva.precio_descuento %}
     <div style="display:flex;justify-content:space-between;margin-bottom:8px;">
       <span style="font-size:0.78rem;color:#9ca3af;font-weight:400;">Precio original</span>
       <span style="font-size:0.82rem;color:#374151;font-weight:500;">{{ reserva.precio_original|clp }}</span>
@@ -74,6 +75,18 @@
       <span style="font-size:0.78rem;color:#1a6e30;font-weight:500;">Con descuento (50%)</span>
       <span style="font-size:0.95rem;color:#1a6e30;font-weight:500;">{{ reserva.precio_descuento|clp }}</span>
     </div>
+    {% elif reserva.precio_original %}
+    <div style="display:flex;justify-content:space-between;">
+      <span style="font-size:0.78rem;color:#374151;font-weight:500;">Precio acordado</span>
+      <span style="font-size:0.95rem;color:#374151;font-weight:500;">{{ reserva.precio_original|clp }}</span>
+    </div>
+    {% endif %}
+    {% if reserva.ya_pagado %}
+    <div style="display:flex;justify-content:space-between;{% if reserva.precio_original %}padding-top:8px;margin-top:8px;border-top:1px solid #1c1b1f;{% endif %}">
+      <span style="font-size:0.78rem;color:#1a6e30;font-weight:500;">Pago</span>
+      <span style="font-size:0.85rem;color:#1a6e30;font-weight:500;">Ya pagado</span>
+    </div>
+    {% endif %}
   </div>
   {% endif %}
 

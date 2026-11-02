@@ -152,6 +152,7 @@ class Reserva(models.Model):
     representante_email = models.EmailField(blank=True, verbose_name='Email representante')
     precio_original = models.DecimalField(max_digits=10, decimal_places=0, null=True, blank=True, verbose_name='Precio original')
     precio_descuento = models.DecimalField(max_digits=10, decimal_places=0, null=True, blank=True, verbose_name='Precio con descuento')
+    ya_pagado = models.BooleanField(default=False, verbose_name='Ya pagado')
 
     # Firmas de la carta de solicitud
     firma_org_en = models.DateTimeField(null=True, blank=True, verbose_name='Carta firmada por org el')

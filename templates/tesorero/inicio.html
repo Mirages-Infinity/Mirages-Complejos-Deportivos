@@ -116,6 +116,9 @@
           {% elif reg.reserva.precio_original %}
           <p style="font-size:0.73rem;font-weight:500;color:#374151;margin-top:1px;">{{ reg.reserva.precio_original|clp }}</p>
           {% endif %}
+          {% if reg.reserva.ya_pagado %}
+          <p style="font-size:0.7rem;font-weight:500;color:#1a6e30;margin-top:1px;">Ya pagado (marcado al crear la reserva)</p>
+          {% endif %}
         </div>
 
         <!-- Derecha: doc + estado -->

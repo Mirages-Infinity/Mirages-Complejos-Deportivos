@@ -117,6 +117,20 @@ def _validar_imagen_subida(archivo):
     return True
 
 
+def _leer_precio_organizacion(post):
+    """Lee cómo se cobra una reserva de organización (solo lo envía el administrador o encargado).
+    Devuelve (modalidad, precio, error): 'precio' con un monto > 0, o 'pagado' sin monto."""
+    modalidad = post.get('modalidad_precio', '')
+    if modalidad == 'pagado':
+        return 'pagado', None, None
+    if modalidad == 'precio':
+        digitos = re.sub(r'\D', '', post.get('precio_manual', ''))
+        if digitos and 0 < int(digitos) <= 9_999_999_999:
+            return 'precio', int(digitos), None
+        return 'precio', None, 'Ingresa un precio mayor que 0.'
+    return '', None, 'Elige cómo se cobra la reserva: asignar un precio o marcarla como ya pagada.'
+
+
 def gestion_required(view_func):
     """Administradores y encargados."""
     @wraps(view_func)
@@ -881,13 +895,11 @@ def crear_reserva_organizacion(request):
 
     def _ctx_base(extra=None):
         """Contexto común para el paso 1 (formulario)."""
-        precio_cancha = cancha.precio_vigente if cancha else 0
         orgs_existentes = User.objects.filter(
             is_staff=False, perfil__es_organizacion=True
         ).select_related('perfil').order_by('perfil__nombre_organizacion') if _es_admin else []
         ctx = {
             'cancha': cancha, 'fecha': fecha_str, 'hora': hora_str,
-            'precio_cancha': precio_cancha, 'precio_descuento': precio_cancha // 2,
             'orgs_existentes': orgs_existentes, 'step': 'form',
             'es_org_user': _es_org_user and not _es_admin,
             'prefill': _prefill,
@@ -932,8 +944,13 @@ def crear_reserva_organizacion(request):
         errores.append('El RUT del representante no es válido.')
     if not rep_email:
         errores.append('El correo del representante es requerido.')
-    if cancha and not cancha.precio_vigente:
-        errores.append('Esta cancha no tiene precio configurado. Ve a Panel → Precios para definirlo.')
+    # El administrador/encargado define cómo se cobra; una organización por su cuenta queda sin precio
+    modalidad_precio, precio_manual, error_precio = ('', None, None)
+    if _es_admin:
+        modalidad_precio, precio_manual, error_precio = _leer_precio_organizacion(request.POST)
+        if error_precio:
+            errores.append(error_precio)
+    ya_pagado = modalidad_precio == 'pagado'
 
     fecha = None
     hora_inicio = None
@@ -952,8 +969,7 @@ def crear_reserva_organizacion(request):
         }))
 
     hora_fin = _calcular_hora_fin(fecha, hora_inicio, modo_fin_dia, hora_fin_manual_str)
-    precio_original = cancha.precio_vigente
-    precio_descuento = precio_original // 2
+    precio_original = precio_manual
 
     meses_es = {1:'enero',2:'febrero',3:'marzo',4:'abril',5:'mayo',6:'junio',
                 7:'julio',8:'agosto',9:'septiembre',10:'octubre',11:'noviembre',12:'diciembre'}
@@ -980,7 +996,6 @@ def crear_reserva_organizacion(request):
         hora_fin_fmt = hora_fin.strftime('%H:%M')
         return render(request, 'panel/crear_reserva_organizacion.html', {
             'cancha': cancha, 'fecha': fecha_str, 'hora': hora_str,
-            'precio_cancha': precio_original, 'precio_descuento': precio_descuento,
             'form_data': request.POST,
             'step': 'preview',
             'preview_pdf_url': preview_pdf_url,
@@ -998,7 +1013,7 @@ def crear_reserva_organizacion(request):
                 'nombre_recinto': cancha.nombre,
                 'fecha_carta': fecha_carta,
                 'precio_original': precio_original,
-                'precio_descuento': precio_descuento,
+                'ya_pagado': ya_pagado,
             },
         })
 
@@ -1039,7 +1054,7 @@ def crear_reserva_organizacion(request):
             representante_telefono=rep_telefono,
             representante_email=rep_email,
             precio_original=precio_original,
-            precio_descuento=precio_descuento,
+            ya_pagado=ya_pagado,
             gestionado_por=None if es_autogestion else request.user,
             firma_org_en=None if es_autogestion else timezone.now(),
         )
@@ -1245,8 +1260,6 @@ def finalizar_reserva_cancha(request):
                     representante_rut=perfil_solicitante.rut or '' if es_org_user else '',
                     representante_telefono=perfil_solicitante.telefono or '' if es_org_user else '',
                     representante_email=request.user.email if es_org_user else '',
-                    precio_original=cancha.precio_vigente if es_org_user else None,
-                    precio_descuento=cancha.precio_vigente // 2 if es_org_user and cancha.precio_vigente else None,
                 )
 
                 # Marcar cupón como usado dentro de la misma transacción
@@ -1723,12 +1736,16 @@ def editar_reserva_organizacion(request, reserva_id):
         if rep_rut and not rut_valido(rep_rut_norm):
             errores.append('El RUT del representante no es válido.')
 
+        modalidad_precio, precio_manual, error_precio = ('', None, None)
+        if _es_admin:
+            modalidad_precio, precio_manual, error_precio = _leer_precio_organizacion(request.POST)
+            if error_precio:
+                errores.append(error_precio)
+
         if errores:
             return render(request, 'panel/crear_reserva_organizacion.html', {
                 'cancha': cancha, 'fecha': reserva.fecha.strftime('%Y-%m-%d'),
                 'hora': reserva.hora_inicio.strftime('%H:%M'),
-                'precio_cancha': cancha.precio_vigente if cancha else 0,
-                'precio_descuento': (cancha.precio_vigente // 2) if cancha else 0,
                 'orgs_existentes': [], 'step': 'form',
                 'es_org_user': _es_org and not _es_admin,
                 'editando': True, 'reserva_pk': reserva.pk,
@@ -1755,6 +1772,10 @@ def editar_reserva_organizacion(request, reserva_id):
         reserva.representante_email      = rep_email
         reserva.motivo                   = motivo
         reserva.hora_fin                 = hora_fin
+        if _es_admin:
+            reserva.precio_original      = precio_manual
+            reserva.precio_descuento     = None
+            reserva.ya_pagado            = modalidad_precio == 'pagado'
         reserva.firma_org_en             = None
         reserva.firma_alcalde_carta_en   = None
         reserva.firmas_carta             = None
@@ -1789,12 +1810,12 @@ def editar_reserva_organizacion(request, reserva_id):
         'representante_telefono':reserva.representante_telefono,
         'representante_email':   reserva.representante_email,
         'motivo':                reserva.motivo,
+        'modalidad_precio':      'pagado' if reserva.ya_pagado else 'precio',
+        'precio_manual':         int(reserva.precio_original) if reserva.precio_original else '',
     }
     return render(request, 'panel/crear_reserva_organizacion.html', {
         'cancha': cancha, 'fecha': reserva.fecha.strftime('%Y-%m-%d'),
         'hora': reserva.hora_inicio.strftime('%H:%M'),
-        'precio_cancha': cancha.precio_vigente if cancha else 0,
-        'precio_descuento': (cancha.precio_vigente // 2) if cancha else 0,
         'orgs_existentes': [], 'step': 'form',
         'es_org_user': _es_org and not _es_admin,
         'editando': True, 'reserva_pk': reserva.pk,
@@ -2531,7 +2552,13 @@ def alcalde_firmar_reserva(request, reserva_id):
         reserva.firma_alcalde_carta_en = timezone.now()
     reserva.save(update_fields=['estado', 'gestionado_por', 'firma_alcalde_carta_en', 'actualizado_en'])
 
-    RegistroTesoreria.objects.create(reserva=reserva)
+    if reserva.ya_pagado:
+        RegistroTesoreria.objects.create(
+            reserva=reserva, estado='INGRESADO',
+            notas='Reserva marcada como ya pagada al crearla.',
+        )
+    else:
+        RegistroTesoreria.objects.create(reserva=reserva)
 
     Bitacora.objects.create(
         admin=request.user,
@@ -3910,8 +3937,8 @@ def webpay_iniciar(request, reserva_id):
 
     # Calcular monto
     monto = 0
-    if reserva.tipo_reserva == 'ORGANIZACION' and reserva.precio_descuento is not None:
-        monto = int(reserva.precio_descuento)
+    if reserva.tipo_reserva == 'ORGANIZACION':
+        monto = int(reserva.precio_descuento or reserva.precio_original or 0)
     elif reserva.cancha:
         monto = int(reserva.cancha.precio_vigente)
         

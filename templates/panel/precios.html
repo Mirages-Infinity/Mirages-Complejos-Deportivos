@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load clp_tags %}
 {% block title %}Precios — Panel{% endblock %}
 
 {% block header_left %}
@@ -15,7 +16,7 @@
 
   <p style="font-size:0.68rem;font-weight:500;color:#9ca3af;text-transform:uppercase;letter-spacing:0.09em;margin-bottom:2px;">Panel de administración</p>
   <h1 style="font-size:1.35rem;font-weight:500;color:#1c1b1f;margin-bottom:4px;">Precios</h1>
-  <p style="font-size:0.8rem;color:#6b7280;font-weight:400;margin-bottom:20px;">Define el valor de cada complejo: por hora en pesos, o por día en UTM (las piscinas). Los descuentos del 50% para organizaciones se calculan automáticamente.</p>
+  <p style="font-size:0.8rem;color:#6b7280;font-weight:400;margin-bottom:20px;">Define el valor de cada complejo: por hora en pesos, o por día en UTM (las piscinas). Las reservas de organizaciones no usan estos precios: su valor se define a mano al crearlas.</p>
 
   {% if messages %}
   <div style="margin-bottom:14px;display:flex;flex-direction:column;gap:6px;">
@@ -55,7 +56,7 @@
             <p style="font-size:0.875rem;font-weight:500;color:#1c1b1f;">{{ cancha.nombre }}</p>
             {% if cancha.precio_clp %}
             <p style="font-size:0.7rem;color:#9ca3af;margin-top:2px;font-weight:400;">
-              {% if cancha.modalidad == 'DIA' %}Por día · hoy $ {{ cancha.precio_clp }} · {% endif %}Con descuento org: <span style="color:#1a6e30;font-weight:500;">$ {{ cancha.precio_clp }} → $ {% widthratio cancha.precio_clp 2 1 %}</span>
+              {% if cancha.modalidad == 'DIA' %}Por día · hoy {{ cancha.precio_clp|clp }}{% else %}Por hora{% endif %}
             </p>
             {% else %}
             <p style="font-size:0.7rem;color:#9ca3af;margin-top:2px;font-weight:400;">Sin precio definido</p>
