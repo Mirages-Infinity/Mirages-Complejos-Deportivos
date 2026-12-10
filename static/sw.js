@@ -1,7 +1,7 @@
 // Service worker minimo: solo lo necesario para que el navegador ofrezca
 // "Instalar app". No cachea paginas (son dinamicas / con sesion de usuario),
 // solo el manifest y los iconos, que casi nunca cambian.
-const CACHE_NAME = 'complejos-deportivos-v2'; // v2: nuevos iconos y nombre "Recintos Emp"
+const CACHE_NAME = 'complejos-deportivos-v3'; // v3: nuevos iconos y nombre "Recintos Emp" (renueva copias guardadas)
 const PRECACHE_URLS = [
   '/static/manifest.json',
   '/static/icons/icon-192.png',
