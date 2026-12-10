@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load sitio_tags %}
 
 {% block title %}Iniciar Sesión - Complejos Deportivos{% endblock %}
 
@@ -58,10 +59,13 @@
                 </div>
 
                 <!-- Texto ayuda -->
+                {% email_contacto as contacto_email %}
+                {% if contacto_email %}
                 <p style="font-size:0.72rem;text-align:center;color:#9ca3af;font-weight:400;">
                     Si tienes problemas para ingresar, contáctanos a
-                    <span style="color:#6b7280;">contacto@complejosdeportivos.cl</span>
+                    <span style="color:#6b7280;">{{ contacto_email }}</span>
                 </p>
+                {% endif %}
 
                 <!-- Botón ingresar -->
                 <button type="submit"

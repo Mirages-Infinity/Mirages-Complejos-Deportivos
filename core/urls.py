@@ -18,6 +18,7 @@ from django.contrib import admin
 from django.urls import path
 from django.conf import settings
 from django.conf.urls.static import static
+from django.views.generic import RedirectView
 from reservas import views
 from core.views import deploy_webhook, service_worker
 
@@ -25,6 +26,9 @@ urlpatterns = [
     path('admin/', admin.site.urls),
     path('deploy/webhook/', deploy_webhook, name='deploy_webhook'),
     path('sw.js', service_worker, name='service_worker'),
+    # Los navegadores piden /favicon.ico y /favicon.png por su cuenta: los llevamos al icono real.
+    path('favicon.ico', RedirectView.as_view(url=f'{settings.STATIC_URL}icons/favicon.ico', permanent=False)),
+    path('favicon.png', RedirectView.as_view(url=f'{settings.STATIC_URL}icons/icon-192.png', permanent=False)),
     path('', views.inicio, name='inicio'),
     path('registro/', views.registro, name='registro'),
     path('login/', views.login_view, name='login'),
@@ -83,6 +87,7 @@ urlpatterns = [
     path('panel/usuarios/<int:usuario_id>/eliminar/', views.panel_eliminar_usuario, name='panel_eliminar_usuario'),
     path('panel/precios/', views.panel_precios, name='panel_precios'),
     path('panel/datos-transferencia/', views.panel_datos_transferencia, name='panel_datos_transferencia'),
+    path('panel/contacto/', views.panel_contacto, name='panel_contacto'),
     path('panel/registro/', views.panel_registro, name='panel_registro'),
     path('panel/bloqueos-periodo/', views.panel_bloqueos_periodo, name='panel_bloqueos_periodo'),
     path('panel/bloqueos-periodo/<int:bloqueo_id>/modificar/', views.panel_modificar_bloqueo_periodo, name='panel_modificar_bloqueo_periodo'),

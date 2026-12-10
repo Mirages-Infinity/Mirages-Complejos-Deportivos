@@ -23,7 +23,7 @@ import re
 import logging
 from PIL import Image, UnidentifiedImageError
 from .models import UserProfile, Reserva, CambioEmailPendiente, Notificacion, Bitacora, Cupon, RegistroTesoreria
-from complejos.models import ConfigCancha, BloqueoHorario, BloqueoPeriodo, Salon, DatosTransferencia, ValorUTM
+from complejos.models import ConfigCancha, BloqueoHorario, BloqueoPeriodo, Salon, DatosTransferencia, ConfiguracionSitio, ValorUTM
 from django.contrib.auth import update_session_auth_hash
 from django.contrib.auth.tokens import default_token_generator
 from django.utils.http import urlsafe_base64_encode, urlsafe_base64_decode, url_has_allowed_host_and_scheme
@@ -3240,6 +3240,31 @@ def panel_datos_transferencia(request):
         return redirect('panel_datos_transferencia')
 
     return render(request, 'panel/datos_transferencia.html', {'datos': datos})
+
+
+@staff_required
+def panel_contacto(request):
+    """Correo de contacto que se muestra en la pantalla de inicio de sesión."""
+    from django.core.exceptions import ValidationError
+    from django.core.validators import validate_email
+
+    config = ConfiguracionSitio.objects.first() or ConfiguracionSitio.objects.create()
+
+    if request.method == 'POST':
+        email = (request.POST.get('email_contacto') or '').strip().lower()
+        if email:
+            try:
+                validate_email(email)
+            except ValidationError:
+                messages.error(request, 'El correo de contacto no es válido.')
+                return render(request, 'panel/contacto.html', {'config': config, 'email_ingresado': email})
+        config.email_contacto = email
+        config.save()
+        registrar_accion(request.user, "Actualizó el correo de contacto", f"Correo: {email or '(vacío)'}")
+        messages.success(request, 'Correo de contacto actualizado correctamente.')
+        return redirect('panel_contacto')
+
+    return render(request, 'panel/contacto.html', {'config': config})
 
 
 from django.core.paginator import Paginator

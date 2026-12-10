@@ -145,6 +145,22 @@ class DatosTransferencia(models.Model):
         return f"Datos de transferencia ({self.banco})"
 
 
+class ConfiguracionSitio(models.Model):
+    """Ajustes generales del sitio que el administrador edita desde el panel."""
+    email_contacto = models.EmailField(
+        blank=True,
+        default="",
+        help_text="Correo que se muestra a los usuarios que tienen problemas para ingresar. Vacío = no se muestra.",
+    )
+
+    class Meta:
+        verbose_name = 'Configuración del sitio'
+        verbose_name_plural = 'Configuración del sitio'
+
+    def __str__(self):
+        return "Configuración del sitio"
+
+
 class ConfiguracionWebpay(models.Model):
     ENTORNO_CHOICES = [
         ('INTEGRACION', 'Integración (Pruebas)'),
