@@ -63,7 +63,7 @@ def _recargar_app():
 @csrf_exempt
 @require_POST
 def deploy_webhook(request):
-    """Recibe el webhook de push de GitHub, hace git pull y recarga la app."""
+    """Recibe el webhook de push de GitHub, hace git pull, migra la base, recolecta estaticos y recarga la app."""
     secret = settings.GITHUB_WEBHOOK_SECRET
     if not secret:
         return HttpResponseForbidden('Webhook no configurado en el servidor')
@@ -81,8 +81,21 @@ def deploy_webhook(request):
         timeout=60,
     )
 
-    collectstatic = None
+    # Si una migracion falla no se recarga la app: asi sigue corriendo el codigo
+    # anterior, que es consistente con la base de datos, y el error queda visible
+    # en la respuesta de la entrega en GitHub.
+    migrate = None
     if pull.returncode == 0:
+        migrate = subprocess.run(
+            [sys.executable, 'manage.py', 'migrate', '--noinput'],
+            cwd=settings.BASE_DIR,
+            capture_output=True,
+            text=True,
+            timeout=120,
+        )
+
+    collectstatic = None
+    if migrate is not None and migrate.returncode == 0:
         collectstatic = subprocess.run(
             [sys.executable, 'manage.py', 'collectstatic', '--noinput'],
             cwd=settings.BASE_DIR,
@@ -91,15 +104,17 @@ def deploy_webhook(request):
             timeout=60,
         )
 
-    reload_scheduled = pull.returncode == 0
+    reload_scheduled = migrate is not None and migrate.returncode == 0
     if reload_scheduled:
         threading.Thread(target=_recargar_app, daemon=True).start()
 
     return JsonResponse({
-        'ok': pull.returncode == 0 and (collectstatic is None or collectstatic.returncode == 0),
+        'ok': reload_scheduled and collectstatic.returncode == 0,
         'reload_scheduled': reload_scheduled,
         'pull_stdout': pull.stdout,
         'pull_stderr': pull.stderr,
+        'migrate_stdout': migrate.stdout if migrate else None,
+        'migrate_stderr': migrate.stderr if migrate else None,
         'collectstatic_stdout': collectstatic.stdout if collectstatic else None,
         'collectstatic_stderr': collectstatic.stderr if collectstatic else None,
     })
