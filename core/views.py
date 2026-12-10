@@ -1,5 +1,6 @@
 import hashlib
 import hmac
+import json
 import os
 import subprocess
 import sys
@@ -11,6 +12,10 @@ from django.conf import settings
 from django.http import HttpResponse, HttpResponseForbidden, JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
+
+
+# Unica rama que se despliega en produccion (el servidor tiene main en el disco).
+RAMA_PRODUCCION = 'refs/heads/main'
 
 
 def service_worker(request):
@@ -87,6 +92,22 @@ def deploy_webhook(request):
     expected = 'sha256=' + hmac.new(secret.encode(), request.body, hashlib.sha256).hexdigest()
     if not hmac.compare_digest(signature, expected):
         return HttpResponseForbidden('Firma invalida')
+
+    # Solo la rama main va a produccion. Los push a cualquier otra rama (por
+    # ejemplo copia-main, donde se trabaja) se ignoran: el servidor solo hace
+    # pull de main, asi que desplegar no cambiaria nada y solo recargaria la app.
+    if request.headers.get('X-GitHub-Event') == 'push':
+        try:
+            rama = json.loads(request.body or b'{}').get('ref')
+        except (ValueError, AttributeError):
+            rama = None
+        if rama is not None and rama != RAMA_PRODUCCION:
+            return JsonResponse({
+                'ok': True,
+                'ignored': True,
+                'reason': f'Solo se despliega {RAMA_PRODUCCION}',
+                'ref': rama,
+            })
 
     pull = subprocess.run(
         ['git', 'pull'],
