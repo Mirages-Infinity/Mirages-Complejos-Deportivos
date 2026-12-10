@@ -1,7 +1,7 @@
 // Service worker minimo: solo lo necesario para que el navegador ofrezca
 // "Instalar app". No cachea paginas (son dinamicas / con sesion de usuario),
 // solo el manifest y los iconos, que casi nunca cambian.
-const CACHE_NAME = 'complejos-deportivos-v3'; // v3: nuevos iconos y nombre "Recintos Emp" (renueva copias guardadas)
+const CACHE_NAME = 'complejos-deportivos-v4'; // v4: nuevos iconos y nombre "Recintos Emp"; precache siempre desde la red
 const PRECACHE_URLS = [
   '/static/manifest.json',
   '/static/icons/icon-192.png',
@@ -11,7 +11,17 @@ const PRECACHE_URLS = [
 self.addEventListener('install', (event) => {
   self.skipWaiting();
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE_URLS))
+    caches.open(CACHE_NAME).then((cache) =>
+      // cache: 'reload' se salta la cache HTTP del navegador. Con cache.addAll()
+      // se podian guardar copias viejas del manifest o de los iconos y quedaban
+      // fijas hasta el siguiente cambio de version.
+      Promise.all(PRECACHE_URLS.map((url) =>
+        fetch(new Request(url, { cache: 'reload' })).then((res) => {
+          if (!res.ok) throw new Error('No se pudo precargar ' + url + ' (' + res.status + ')');
+          return cache.put(url, res);
+        })
+      ))
+    )
   );
 });
 
