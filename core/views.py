@@ -24,6 +24,21 @@ def service_worker(request):
     return response
 
 
+def _python_del_entorno():
+    """Ruta del Python del entorno virtual con el que corre la app.
+
+    Bajo uWSGI (PythonAnywhere) sys.executable apunta al binario de uwsgi y no a
+    Python, asi que ejecutar [sys.executable, 'manage.py', ...] falla con
+    "unrecognized option". sys.prefix, en cambio, apunta al entorno virtual."""
+    for ruta in (
+        os.path.join(sys.prefix, 'bin', 'python'),
+        os.path.join(sys.prefix, 'Scripts', 'python.exe'),
+    ):
+        if os.path.isfile(ruta):
+            return ruta
+    return sys.executable
+
+
 def _recargar_app():
     """Pide la recarga de la app. Se llama en un hilo aparte y con una
     pequena espera: recargar reinicia el propio proceso que la pide, asi
@@ -87,7 +102,7 @@ def deploy_webhook(request):
     migrate = None
     if pull.returncode == 0:
         migrate = subprocess.run(
-            [sys.executable, 'manage.py', 'migrate', '--noinput'],
+            [_python_del_entorno(), 'manage.py', 'migrate', '--noinput'],
             cwd=settings.BASE_DIR,
             capture_output=True,
             text=True,
@@ -97,7 +112,7 @@ def deploy_webhook(request):
     collectstatic = None
     if migrate is not None and migrate.returncode == 0:
         collectstatic = subprocess.run(
-            [sys.executable, 'manage.py', 'collectstatic', '--noinput'],
+            [_python_del_entorno(), 'manage.py', 'collectstatic', '--noinput'],
             cwd=settings.BASE_DIR,
             capture_output=True,
             text=True,
