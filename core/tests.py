@@ -5,9 +5,68 @@ import subprocess
 from pathlib import Path
 from unittest import mock
 
+from django.core.exceptions import ImproperlyConfigured
 from django.test import Client, SimpleTestCase, override_settings
 
+from core import settings as ajustes
 from core.views import _python_del_entorno
+
+
+_SIN_VALOR = object()
+
+
+def _config_falsa(env):
+    """Reemplazo de decouple.config que lee de un dict en vez del .env real."""
+    def config(clave, default=_SIN_VALOR, cast=None):
+        if clave in env:
+            valor = env[clave]
+        elif default is not _SIN_VALOR:
+            valor = default
+        else:
+            raise KeyError(clave)  # decouple lanza UndefinedValueError (tambien un error)
+        return cast(valor) if cast else valor
+    return config
+
+
+class BaseDeDatosSegunEnvTests(SimpleTestCase):
+    def _armar(self, env):
+        with mock.patch.object(ajustes, 'config', _config_falsa(env)):
+            return ajustes._base_de_datos()
+
+    def test_sin_configuracion_usa_sqlite(self):
+        db = self._armar({})
+        self.assertEqual(db['ENGINE'], 'django.db.backends.sqlite3')
+        self.assertTrue(str(db['NAME']).endswith('db.sqlite3'))
+
+    def test_postgresql_con_todos_los_datos(self):
+        db = self._armar({
+            'DB_ENGINE': 'postgresql', 'DB_NAME': 'recintos', 'DB_USER': 'u',
+            'DB_PASSWORD': 'p', 'DB_HOST': 'h.example', 'DB_PORT': '10123',
+        })
+        self.assertEqual(db['ENGINE'], 'django.db.backends.postgresql')
+        self.assertEqual((db['NAME'], db['USER'], db['HOST'], db['PORT']),
+                         ('recintos', 'u', 'h.example', '10123'))
+        self.assertEqual(db['CONN_MAX_AGE'], 0)
+        self.assertNotIn('OPTIONS', db)
+
+    def test_postgresql_con_sslmode_y_conn_max_age(self):
+        db = self._armar({
+            'DB_ENGINE': 'PostgreSQL', 'DB_NAME': 'r', 'DB_USER': 'u',
+            'DB_PASSWORD': 'p', 'DB_HOST': 'h', 'DB_SSLMODE': 'require',
+            'DB_CONN_MAX_AGE': '60',
+        })
+        self.assertEqual(db['OPTIONS'], {'sslmode': 'require'})
+        self.assertEqual(db['CONN_MAX_AGE'], 60)
+        self.assertEqual(db['PORT'], '5432')
+
+    def test_postgresql_incompleto_falla_en_vez_de_volver_a_sqlite(self):
+        # Falta DB_PASSWORD y DB_HOST: debe fallar, no caer en SQLite en silencio.
+        with self.assertRaises(KeyError):
+            self._armar({'DB_ENGINE': 'postgresql', 'DB_NAME': 'r', 'DB_USER': 'u'})
+
+    def test_motor_desconocido_falla(self):
+        with self.assertRaises(ImproperlyConfigured):
+            self._armar({'DB_ENGINE': 'oracle'})
 
 
 class PythonDelEntornoTests(SimpleTestCase):

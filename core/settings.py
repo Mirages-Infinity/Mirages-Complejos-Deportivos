@@ -1,5 +1,6 @@
 from pathlib import Path
 from decouple import config, Csv
+from django.core.exceptions import ImproperlyConfigured
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -54,12 +55,44 @@ TEMPLATES = [
 
 WSGI_APPLICATION = 'core.wsgi.application'
 
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
-    }
-}
+def _base_de_datos():
+    """Base de datos segun el .env.
+
+    - Sin DB_ENGINE (o DB_ENGINE=sqlite): SQLite en db.sqlite3 (desarrollo local).
+    - DB_ENGINE=postgresql: PostgreSQL (produccion). Exige DB_NAME, DB_USER,
+      DB_PASSWORD y DB_HOST; si falta alguno el sitio no arranca, a proposito:
+      es preferible un error claro a que produccion vuelva a SQLite en silencio
+      y empiece a guardar reservas en un archivo vacio.
+    """
+    motor = config('DB_ENGINE', default='sqlite').strip().lower()
+
+    if motor in ('postgres', 'postgresql'):
+        base = {
+            'ENGINE': 'django.db.backends.postgresql',
+            'NAME': config('DB_NAME'),
+            'USER': config('DB_USER'),
+            'PASSWORD': config('DB_PASSWORD'),
+            'HOST': config('DB_HOST'),
+            'PORT': config('DB_PORT', default='5432'),
+            'CONN_MAX_AGE': config('DB_CONN_MAX_AGE', default=0, cast=int),
+        }
+        sslmode = config('DB_SSLMODE', default='').strip()
+        if sslmode:
+            base['OPTIONS'] = {'sslmode': sslmode}
+        return base
+
+    if motor == 'sqlite':
+        return {
+            'ENGINE': 'django.db.backends.sqlite3',
+            'NAME': BASE_DIR / 'db.sqlite3',
+        }
+
+    raise ImproperlyConfigured(
+        f"DB_ENGINE='{motor}' no es valido. Usa 'sqlite' o 'postgresql'."
+    )
+
+
+DATABASES = {'default': _base_de_datos()}
 
 AUTH_PASSWORD_VALIDATORS = [
     {'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator'},

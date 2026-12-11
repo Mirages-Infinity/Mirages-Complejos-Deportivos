@@ -5,3 +5,4 @@ reportlab==4.4.10
 transbank-sdk==6.1.0
 django-cloudinary-storage==0.3.0
 cloudinary==1.41.0
+psycopg[binary]==3.3.10
