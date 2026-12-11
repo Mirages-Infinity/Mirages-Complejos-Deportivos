@@ -1,0 +1,2 @@
+# Los scripts de shell siempre con saltos de linea Unix (LF): con CRLF no corren en el servidor.
+*.sh text eol=lf
